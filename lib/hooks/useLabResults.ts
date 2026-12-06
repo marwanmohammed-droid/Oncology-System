@@ -1,6 +1,7 @@
 'use client'
 import { useState, useCallback, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { LAB_CATEGORY_LABELS } from '@/lib/constants/labCatalog'
 
 export interface LabResult {
     id: string
@@ -20,16 +21,6 @@ export interface LabResult {
     notes: string | null
     created_at: string
     patient?: { mrn: string; first_name_ar: string; last_name_ar: string }
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-    cbc: 'تعداد دم كامل (CBC)',
-    chemistry: 'كيمياء الدم',
-    tumor_markers: 'علامات الأورام',
-    coagulation: 'تخثر الدم',
-    liver_function: 'وظائف الكبد',
-    kidney_function: 'وظائف الكلى',
-    other: 'أخرى',
 }
 
 export function useLabResults(patientId?: string) {
@@ -73,6 +64,26 @@ export function useLabResults(patientId?: string) {
         }
     }
 
+    // إضافة عدة نتائج دفعة واحدة (insert واحد = يا كلهم يتحفظوا يا ولا واحد، وfetch واحد بس)
+    const addResults = async (inputs: Partial<LabResult>[]) => {
+        if (inputs.length === 0) return []
+        setSaving(true); setError(null)
+        try {
+            const { data, error: err } = await supabase
+                .from('lab_results')
+                .insert(inputs)
+                .select('*')
+            if (err) throw err
+            await fetchResults()
+            return data || []
+        } catch (e: any) {
+            setError(e.message)
+            throw e
+        } finally {
+            setSaving(false)
+        }
+    }
+
     const updateResult = async (resultId: string, updates: Partial<LabResult>) => {
         setSaving(true); setError(null)
         try {
@@ -107,8 +118,8 @@ export function useLabResults(patientId?: string) {
 
     return {
         results, loading, saving, error,
-        addResult, updateResult, markReviewed, criticalResults,
-        categoryLabels: CATEGORY_LABELS,
+        addResult, addResults, updateResult, markReviewed, criticalResults,
+        categoryLabels: LAB_CATEGORY_LABELS as Record<string, string>,
         refresh: fetchResults,
     }
 }
