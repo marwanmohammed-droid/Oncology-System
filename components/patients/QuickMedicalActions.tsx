@@ -8,12 +8,13 @@ import { useChemoScheduler } from '@/lib/hooks/useChemoScheduler'
 type Props = {
     patientId: string
     patientName: string
+    primarySite?: string   // اختياري: لاقتراح تحاليل حسب نوع الورم
     onDataChanged?: () => void
 }
 
-export function QuickMedicalActions({ patientId, patientName, onDataChanged }: Props) {
+export function QuickMedicalActions({ patientId, patientName, primarySite, onDataChanged }: Props) {
     const [activeModal, setActiveModal] = useState<'lab' | 'imaging' | 'plan' | null>(null)
-    const { addResult, saving: labSaving } = useLabResults()
+    const { addResults, saving: labSaving } = useLabResults()
     const { addStudy, saving: imagingSaving } = useImaging()
     const { scheduleSession, saving: schedulerSaving } = useChemoScheduler()
 
@@ -36,13 +37,14 @@ export function QuickMedicalActions({ patientId, patientName, onDataChanged }: P
             </div>
 
             {activeModal === 'lab' && (
-                <QuickLabModal
-                    patientId={patientId}
-                    patientName={patientName}
+                <LabEntryModal
+                    presetPatientId={patientId}
+                    presetPatientName={patientName}
+                    primarySite={primarySite}
                     saving={labSaving}
                     onClose={() => setActiveModal(null)}
                     onSave={async (rows: any[]) => {
-                        for (const row of rows) await addResult(row)
+                        await addResults(rows)
                         setActiveModal(null)
                         onDataChanged?.()
                     }}
@@ -89,131 +91,8 @@ function quickBtnStyle(color: string): React.CSSProperties {
 // ────────────────────────────────────────────────────────────
 // Quick Lab Modal — نسخة مبسطة، المريض متحدد مسبقًا
 // ────────────────────────────────────────────────────────────
-import { LAB_PANELS } from '@/lib/constants/medicalLists'
 import { useCustomTestTypes } from '@/lib/hooks/useCustomTestTypes'
-import { SearchableSelect } from '@/components/shared/SearchableSelect'
-
-type PanelRowState = { include: boolean; result_value: string; result_text: string; is_abnormal: boolean; is_critical: boolean }
-
-function QuickLabModal({ patientId, patientName, saving, onClose, onSave }: any) {
-    const { customTypes } = useCustomTestTypes('lab')
-    const [testDate, setTestDate] = useState(new Date().toISOString().split('T')[0])
-    const [panelKey, setPanelKey] = useState('')
-    const [rows, setRows] = useState<Record<string, PanelRowState>>({})
-    const [error, setError] = useState('')
-
-    const selectedPanel = LAB_PANELS.find(p => p.key === panelKey)
-
-    function handlePanelSelect(key: string) {
-        setPanelKey(key)
-        const panel = LAB_PANELS.find(p => p.key === key)
-        if (!panel) { setRows({}); return }
-        const initialRows: Record<string, PanelRowState> = {}
-        panel.items.forEach(item => {
-            initialRows[item.name] = { include: true, result_value: '', result_text: '', is_abnormal: false, is_critical: false }
-        })
-        setRows(initialRows)
-    }
-
-    function updateRow(itemName: string, field: keyof PanelRowState, value: any) {
-        setRows(prev => ({ ...prev, [itemName]: { ...prev[itemName], [field]: value } }))
-    }
-
-    async function handleSubmit() {
-        if (!selectedPanel) { setError('يرجى اختيار نوع التحليل'); return }
-        const includedRows = selectedPanel.items.filter(item => rows[item.name]?.include)
-        if (includedRows.length === 0) { setError('يرجى اختيار تحليل واحد على الأقل'); return }
-        setError('')
-        const payload = includedRows.map(item => {
-            const rowState = rows[item.name]
-            return {
-                patient_id: patientId,
-                test_category: selectedPanel.category,
-                test_name: item.name,
-                result_value: rowState.result_value ? parseFloat(rowState.result_value) : null,
-                result_text: rowState.result_text || null,
-                unit: item.unit || null,
-                reference_range: item.referenceRange || null,
-                is_abnormal: rowState.is_abnormal,
-                is_critical: rowState.is_critical,
-                test_date: testDate,
-            }
-        })
-        await onSave(payload)
-    }
-
-    return (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11,31,58,.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)' }}
-            onClick={e => e.target === e.currentTarget && onClose()}>
-            <div style={{ background: '#fff', borderRadius: 18, width: 560, maxHeight: '88vh', overflowY: 'auto', direction: 'rtl', fontFamily: 'Cairo' }}>
-                <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid #eef0f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                        <p style={{ fontSize: 16, fontWeight: 700, color: '#0b1f3a', margin: 0 }}>🧪 إضافة نتائج تحليل</p>
-                        <p style={{ fontSize: 11, color: '#8e97b5', fontFamily: 'DM Mono', margin: '4px 0 0' }}>{patientName}</p>
-                    </div>
-                    <button onClick={onClose} style={{ background: '#f7f8fc', border: '1px solid #dde2ee', borderRadius: 7, width: 30, height: 30, cursor: 'pointer', fontSize: 14, color: '#8e97b5' }}>✕</button>
-                </div>
-                <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    {error && <div style={{ background: '#fde8e8', borderRadius: 8, padding: '10px 14px', fontSize: 12, color: '#e53e3e' }}>{error}</div>}
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
-                        <div>
-                            <label style={{ fontSize: 11, fontWeight: 600, color: '#4a5580', display: 'block', marginBottom: 5 }}>نوع التحليل (Panel) *</label>
-                            <select value={panelKey} onChange={e => handlePanelSelect(e.target.value)}
-                                style={{ width: '100%', padding: '8px 11px', border: '1.5px solid #dde2ee', borderRadius: 7, fontSize: 12, fontFamily: 'Cairo', outline: 'none', boxSizing: 'border-box' }}>
-                                <option value="">— اختر نوع التحليل —</option>
-                                {LAB_PANELS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-                            </select>
-                        </div>
-                        <div>
-                            <label style={{ fontSize: 11, fontWeight: 600, color: '#4a5580', display: 'block', marginBottom: 5 }}>التاريخ</label>
-                            <input type="date" value={testDate} onChange={e => setTestDate(e.target.value)}
-                                style={{ width: '100%', padding: '8px 11px', border: '1.5px solid #dde2ee', borderRadius: 7, fontSize: 12, outline: 'none', direction: 'ltr', boxSizing: 'border-box' }} />
-                        </div>
-                    </div>
-
-                    {selectedPanel && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                            {selectedPanel.items.map(item => {
-                                const row = rows[item.name]
-                                if (!row) return null
-                                return (
-                                    <div key={item.name} style={{ border: `1.5px solid ${row.include ? '#dde2ee' : '#f0f0f0'}`, borderRadius: 8, padding: '10px 12px', opacity: row.include ? 1 : .5 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: row.include ? 8 : 0 }}>
-                                            <input type="checkbox" checked={row.include} onChange={e => updateRow(item.name, 'include', e.target.checked)} />
-                                            <p style={{ fontSize: 12, fontWeight: 700, color: '#0b1f3a', margin: 0, flex: 1 }}>{item.name}</p>
-                                            {item.referenceRange && <span style={{ fontSize: 9, color: '#8e97b5', fontFamily: 'DM Mono' }}>{item.referenceRange} {item.unit}</span>}
-                                        </div>
-                                        {row.include && (
-                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto auto', gap: 8, alignItems: 'center' }}>
-                                                <input type="number" step="0.01" value={row.result_value} onChange={e => updateRow(item.name, 'result_value', e.target.value)}
-                                                    placeholder="Numeric" style={{ padding: '6px 9px', border: '1.5px solid #dde2ee', borderRadius: 6, fontSize: 11, outline: 'none', direction: 'ltr', fontFamily: 'DM Mono' }} />
-                                                <input value={row.result_text} onChange={e => updateRow(item.name, 'result_text', e.target.value)}
-                                                    placeholder="Text" style={{ padding: '6px 9px', border: '1.5px solid #dde2ee', borderRadius: 6, fontSize: 11, outline: 'none', direction: 'ltr' }} />
-                                                <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#b45309', whiteSpace: 'nowrap' }}>
-                                                    <input type="checkbox" checked={row.is_abnormal} onChange={e => updateRow(item.name, 'is_abnormal', e.target.checked)} /> غير طبيعي
-                                                </label>
-                                                <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#e53e3e', whiteSpace: 'nowrap' }}>
-                                                    <input type="checkbox" checked={row.is_critical} onChange={e => updateRow(item.name, 'is_critical', e.target.checked)} /> حرج
-                                                </label>
-                                            </div>
-                                        )}
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    )}
-                </div>
-                <div style={{ padding: '14px 24px', borderTop: '1px solid #eef0f6', display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
-                    <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 8, border: '1.5px solid #dde2ee', background: '#fff', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#4a5580' }}>إلغاء</button>
-                    <button onClick={handleSubmit} disabled={saving || !selectedPanel} style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#1a8a78', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: saving ? .6 : 1 }}>
-                        {saving ? 'جارٍ الحفظ...' : 'حفظ النتائج'}
-                    </button>
-                </div>
-            </div>
-        </div>
-    )
-}
+import { LabEntryModal } from '@/components/labs/LabEntryModal'
 
 // ────────────────────────────────────────────────────────────
 // Quick Imaging Modal
