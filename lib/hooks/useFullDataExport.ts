@@ -21,6 +21,8 @@ export function useFullDataExport() {
                 { name: 'patient_identities', sheet: 'Identities' },
                 { name: 'diagnoses', sheet: 'Diagnoses' },
                 { name: 'biomarkers', sheet: 'Biomarkers (legacy)' },
+                { name: 'patient_protocols', sheet: 'Patient Protocols' },
+                { name: 'patient_protocol_components', sheet: 'Protocol Components' },
                 { name: 'pathology_tests', sheet: 'Pathology Tests' },
                 { name: 'prior_treatment_protocols', sheet: 'Prior Protocols' },
                 { name: 'medical_history', sheet: 'Medical History' },

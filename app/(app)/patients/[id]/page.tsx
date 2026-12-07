@@ -5,9 +5,11 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { ProtocolHistoryPanel } from '@/components/patients/ProtocolHistoryPanel'
 import { useMedicalRecord } from '@/lib/hooks/useMedicalRecord'
+import { PatientProtocolsCard } from '@/components/patients/PatientProtocolsCard'
 import { VitalSignsPanel } from '@/components/patients/VitalSignsPanel'
 import { ProgressNotesPanel } from '@/components/patients/ProgressNotesPanel'
 import { QuickMedicalActions } from '@/components/patients/QuickMedicalActions'
+
 
 function bmiCategory(bmi: number | null): { label: string; color: string } | null {
   if (bmi === null) return null
@@ -303,6 +305,10 @@ export default function PatientProfilePage() {
             {/* Vital Signs */}
             <div style={{ gridColumn: '1 / -1' }}>
               <VitalSignsPanel patientId={id as string} />
+            </div>
+
+            <div style={{ gridColumn: '1 / -1' }}>
+              <PatientProtocolsCard patientId={id as string} />
             </div>
 
             <div style={{ gridColumn: '1 / -1' }}>

@@ -12,7 +12,7 @@ const FREQUENCY_TO_DAYS: Record<string, number> = {
 export default function NewTreatmentPlanPage() {
     const router = useRouter()
     const supabase = createClient()
-    const { createPlan } = useTreatmentPlans()
+    const { createPlan } = useTreatmentPlans(undefined, { autoFetch: false })
     const { regimens, loading: regimensLoading } = useChemoRegimens()
 
     const [patients, setPatients] = useState<any[]>([])

@@ -1,5 +1,5 @@
 'use client'
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 export type SessionStatus = 'scheduled' | 'completed' | 'postponed' | 'cancelled' | 'upcoming'
@@ -135,8 +135,7 @@ export function useChemoRegimens() {
   const [drugs, setDrugs] = useState<Record<string, RegimenDrug[]>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const supabase = createClient()
-
+  const supabase = useMemo(() => createClient(), [])
   const fetchRegimens = useCallback(async () => {
     setLoading(true)
     try {
